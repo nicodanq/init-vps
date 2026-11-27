@@ -38,8 +38,8 @@ sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin d
 sudo usermod -aG docker "$USER"
 
 # jeu 2048
-sudo docker pull alexwhen/docker-2048
+sudo docker pull riyangarma33/2048:nginx
 sudo docker rm -f 2048 2>/dev/null || true
-sudo docker run -d --name 2048 --restart unless-stopped -p 8081:80 alexwhen/docker-2048
+sudo docker run -d --name 2048 --restart unless-stopped -p 8081:80 riyangarma33/2048:nginx
 
 sudo docker ps
