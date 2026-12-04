@@ -14,13 +14,13 @@
   connection: local
   gather_facts: false
 
-vars:
-  rg: rg-ansible-es
-  location: spaincentral
-  vm_name: vm-cloud-computing-tp
-  vm_size: Standard_B1s
-  admin_user: azuser            # même utilisateur que le credential Machine "ssh"
-    # admin_password : fourni par le Survey du Job Template (jamais écrit dans Git)
+  vars:
+    rg: rg-ansible-es
+    location: spaincentral
+    vm_name: vm-cloud-computing-tp
+    vm_size: Standard_B1s
+    admin_user: azuser            # même utilisateur que le credential Machine "ssh"
+    # admin_password : fourni par les Variables supplémentaires du Job Template (jamais écrit dans Git)
 
   tasks:
     - name: Vérifier que le mot de passe est fourni
