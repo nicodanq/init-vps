@@ -15,8 +15,8 @@
   gather_facts: false
 
   vars:
-    rg: rg-ansible-es
-    location: spaincentral
+    rg: rg-ansible-be
+    location: belgiumcentral
     vm_name: vm-cloud-computing-tp
     vm_size: Standard_B1s
     admin_user: azuser            # même utilisateur que le credential Machine "ssh"
