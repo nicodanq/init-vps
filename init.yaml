@@ -1,0 +1,114 @@
+---
+- name: Init VPS (fail2ban, ufw, docker, 2048)
+  hosts: all
+  become: true
+
+  vars:
+    # utilisateur ajouté au groupe docker (équivalent de $USER dans init.sh)
+    docker_user: "{{ ansible_user | default(lookup('env', 'USER')) }}"
+    docker_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(ansible_architecture, ansible_architecture) }}"
+
+  tasks:
+    - name: apt update
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    # fail2ban
+    - name: Installer fail2ban
+      ansible.builtin.apt:
+        name: fail2ban
+        state: present
+
+    - name: Activer et démarrer fail2ban
+      ansible.builtin.systemd:
+        name: fail2ban
+        enabled: true
+        state: started
+
+    # ufw
+    - name: Installer ufw
+      ansible.builtin.apt:
+        name: ufw
+        state: present
+
+    - name: ufw - refuser l'entrant par défaut
+      community.general.ufw:
+        direction: incoming
+        default: deny
+
+    - name: ufw - autoriser le sortant par défaut
+      community.general.ufw:
+        direction: outgoing
+        default: allow
+
+    - name: ufw - autoriser SSH
+      community.general.ufw:
+        rule: allow
+        port: "22"
+        proto: tcp
+
+    - name: ufw - activer
+      community.general.ufw:
+        state: enabled
+
+    # docker
+    - name: Installer les prérequis
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - curl
+          - python3-docker   # requis par les modules community.docker
+        state: present
+
+    - name: Créer /etc/apt/keyrings
+      ansible.builtin.file:
+        path: /etc/apt/keyrings
+        state: directory
+        mode: "0755"
+
+    - name: Télécharger la clé GPG Docker
+      ansible.builtin.get_url:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        dest: /etc/apt/keyrings/docker.asc
+        mode: "0644"
+
+    - name: Ajouter le dépôt Docker
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/docker.sources
+        mode: "0644"
+        content: |
+          Types: deb
+          URIs: https://download.docker.com/linux/ubuntu
+          Suites: {{ ansible_distribution_release }}
+          Components: stable
+          Architectures: {{ docker_arch }}
+          Signed-By: /etc/apt/keyrings/docker.asc
+
+    - name: Installer Docker
+      ansible.builtin.apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+        update_cache: true
+
+    - name: Permettre docker sans sudo (effectif à la prochaine connexion)
+      ansible.builtin.user:
+        name: "{{ docker_user }}"
+        groups: docker
+        append: true
+
+    # jeu 2048
+    - name: Lancer le conteneur 2048
+      community.docker.docker_container:
+        name: "2048"
+        image: riyangarma33/2048:nginx
+        pull: true
+        restart_policy: unless-stopped
+        published_ports:
+          - "8081:80"
+        state: started
