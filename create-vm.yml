@@ -17,7 +17,7 @@
 vars:
   rg: rg-ansible-es
   location: spaincentral
-  vm_name: vm-myapp
+  vm_name: vm-cloud-computing-tp
   vm_size: Standard_B1s
   admin_user: azuser            # même utilisateur que le credential Machine "ssh"
     # admin_password : fourni par le Survey du Job Template (jamais écrit dans Git)
