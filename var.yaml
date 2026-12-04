@@ -1,0 +1,20 @@
+---
+# SSH : seul port entrant autorisé par ufw
+ssh_port: 22
+
+# Docker
+docker_distro: ubuntu # ou debian, selon l'OS de la VM
+docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+# utilisateur ajouté au groupe docker (équivalent de $USER dans init.sh)
+docker_user: "{{ ansible_user | default(lookup('env', 'USER')) }}"
+
+# Jeu 2048
+app_name: "2048"
+app_image: riyangarma33/2048:nginx
+app_port: 8081 # port exposé sur la VM
+app_container_port: 80 # port nginx dans le conteneur

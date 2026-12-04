@@ -3,9 +3,10 @@
   hosts: all
   become: true
 
+  vars_files:
+    - var.yaml
+
   vars:
-    # utilisateur ajouté au groupe docker (équivalent de $USER dans init.sh)
-    docker_user: "{{ ansible_user | default(lookup('env', 'USER')) }}"
     docker_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(ansible_architecture, ansible_architecture) }}"
 
   tasks:
@@ -45,7 +46,7 @@
     - name: ufw - autoriser SSH
       community.general.ufw:
         rule: allow
-        port: "22"
+        port: "{{ ssh_port }}"
         proto: tcp
 
     - name: ufw - activer
@@ -69,7 +70,7 @@
 
     - name: Télécharger la clé GPG Docker
       ansible.builtin.get_url:
-        url: https://download.docker.com/linux/ubuntu/gpg
+        url: "https://download.docker.com/linux/{{ docker_distro }}/gpg"
         dest: /etc/apt/keyrings/docker.asc
         mode: "0644"
 
@@ -79,7 +80,7 @@
         mode: "0644"
         content: |
           Types: deb
-          URIs: https://download.docker.com/linux/ubuntu
+          URIs: https://download.docker.com/linux/{{ docker_distro }}
           Suites: {{ ansible_distribution_release }}
           Components: stable
           Architectures: {{ docker_arch }}
@@ -87,12 +88,7 @@
 
     - name: Installer Docker
       ansible.builtin.apt:
-        name:
-          - docker-ce
-          - docker-ce-cli
-          - containerd.io
-          - docker-buildx-plugin
-          - docker-compose-plugin
+        name: "{{ docker_packages }}"
         state: present
         update_cache: true
 
@@ -103,12 +99,12 @@
         append: true
 
     # jeu 2048
-    - name: Lancer le conteneur 2048
+    - name: Lancer le conteneur {{ app_name }}
       community.docker.docker_container:
-        name: "2048"
-        image: riyangarma33/2048:nginx
+        name: "{{ app_name }}"
+        image: "{{ app_image }}"
         pull: true
         restart_policy: unless-stopped
         published_ports:
-          - "8081:80"
+          - "{{ app_port }}:{{ app_container_port }}"
         state: started
