@@ -14,12 +14,12 @@
   connection: local
   gather_facts: false
 
-  vars:
-    rg: rg-ansible                 # groupe de ressources
-    location: spaincentral        # région Azure
-    vm_name: vm-cloud-computing
-    vm_size: Standard_B1s          # petite taille, suffisante pour le jeu
-    admin_user: azuser             # même utilisateur que le credential Machine "ssh"
+vars:
+  rg: rg-ansible-es
+  location: spaincentral
+  vm_name: vm-myapp
+  vm_size: Standard_B1s
+  admin_user: azuser            # même utilisateur que le credential Machine "ssh"
     # admin_password : fourni par le Survey du Job Template (jamais écrit dans Git)
 
   tasks:
