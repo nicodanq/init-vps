@@ -1,0 +1,102 @@
+# Crée une VM Ubuntu sur Azure avec la collection azure.azcollection.
+# Seul le port 22 (SSH) est ouvert : on joue au jeu par un tunnel SSH.
+#
+# Lancement depuis Red Hat Ansible Automation Platform (Job Template) :
+#   - Inventory   : un inventaire contenant localhost
+#   - Credential  : type "Microsoft Azure Resource Manager"
+#   - Survey      : une question de type "Mot de passe", variable admin_password
+#                   (même mot de passe que le credential Machine "ssh")
+#
+# Rejouable : si une ressource existe déjà, Ansible la laisse telle quelle.
+
+- name: Créer la VM Azure
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    rg: rg-ansible                 # groupe de ressources
+    location: francecentral        # région Azure
+    vm_name: vm-myapp
+    vm_size: Standard_B1s          # petite taille, suffisante pour le jeu
+    admin_user: azuser             # même utilisateur que le credential Machine "ssh"
+    # admin_password : fourni par le Survey du Job Template (jamais écrit dans Git)
+
+  tasks:
+    - name: Vérifier que le mot de passe est fourni
+      ansible.builtin.assert:
+        that: admin_password is defined and admin_password | length >= 12
+        fail_msg: "admin_password manquant ou trop court (Azure exige 12 caractères minimum)."
+      no_log: true
+
+    - name: Groupe de ressources
+      azure.azcollection.azure_rm_resourcegroup:
+        name: "{{ rg }}"
+        location: "{{ location }}"
+
+    - name: Réseau virtuel
+      azure.azcollection.azure_rm_virtualnetwork:
+        resource_group: "{{ rg }}"
+        name: "{{ vm_name }}-vnet"
+        address_prefixes: 10.0.0.0/16
+
+    - name: Sous-réseau
+      azure.azcollection.azure_rm_subnet:
+        resource_group: "{{ rg }}"
+        virtual_network_name: "{{ vm_name }}-vnet"
+        name: "{{ vm_name }}-subnet"
+        address_prefix: 10.0.1.0/24
+
+    - name: IP publique
+      azure.azcollection.azure_rm_publicipaddress:
+        resource_group: "{{ rg }}"
+        name: "{{ vm_name }}-ip"
+        sku: standard
+        allocation_method: static
+      register: public_ip
+
+    - name: Groupe de sécurité (seulement SSH)
+      azure.azcollection.azure_rm_securitygroup:
+        resource_group: "{{ rg }}"
+        name: "{{ vm_name }}-nsg"
+        rules:
+          - name: Allow-SSH
+            protocol: Tcp
+            destination_port_range: 22
+            access: Allow
+            priority: 1000
+            direction: Inbound
+
+    - name: Carte réseau
+      azure.azcollection.azure_rm_networkinterface:
+        resource_group: "{{ rg }}"
+        name: "{{ vm_name }}-nic"
+        virtual_network: "{{ vm_name }}-vnet"
+        subnet_name: "{{ vm_name }}-subnet"
+        security_group: "{{ vm_name }}-nsg"
+        ip_configurations:
+          - name: ipconfig1
+            public_ip_address_name: "{{ vm_name }}-ip"
+            primary: true
+
+    - name: Machine virtuelle Ubuntu 22.04
+      azure.azcollection.azure_rm_virtualmachine:
+        resource_group: "{{ rg }}"
+        name: "{{ vm_name }}"
+        vm_size: "{{ vm_size }}"
+        admin_username: "{{ admin_user }}"
+        admin_password: "{{ admin_password }}"
+        ssh_password_enabled: true
+        network_interfaces: "{{ vm_name }}-nic"
+        managed_disk_type: Standard_LRS
+        image:
+          offer: 0001-com-ubuntu-server-jammy
+          publisher: Canonical
+          sku: 22_04-lts-gen2
+          version: latest
+
+    - name: Résultat (IP à mettre dans l'inventaire de deploy-myapp)
+      ansible.builtin.debug:
+        msg:
+          - "VM prête : {{ admin_user }}@{{ public_ip.state.ip_address }}"
+          - "Test : ssh {{ admin_user }}@{{ public_ip.state.ip_address }}"
