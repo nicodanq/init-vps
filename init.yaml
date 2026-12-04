@@ -1,4 +1,3 @@
----
 - name: Init VPS (fail2ban, ufw, docker, 2048)
   hosts: all
   become: true
@@ -9,18 +8,30 @@
   vars:
     docker_arch: "{{ {'x86_64': 'amd64', 'aarch64': 'arm64'}.get(ansible_architecture, ansible_architecture) }}"
 
+    app_directory: "/opt/{{ app_name }}"
+
+    app_compose:
+      services:
+        app:
+          container_name: "{{ app_name }}"
+          image: "{{ app_image }}"
+          restart: unless-stopped
+          ports:
+            - "{{ app_port }}:{{ app_container_port }}"
+
   tasks:
-    - name: apt update
+    - name: Installer les paquets de base
       ansible.builtin.apt:
+        name:
+          - fail2ban
+          - ufw
+          - ca-certificates
+          - curl
+        state: present
         update_cache: true
         cache_valid_time: 3600
 
     # fail2ban
-    - name: Installer fail2ban
-      ansible.builtin.apt:
-        name: fail2ban
-        state: present
-
     - name: Activer et démarrer fail2ban
       ansible.builtin.systemd:
         name: fail2ban
@@ -28,41 +39,28 @@
         state: started
 
     # ufw
-    - name: Installer ufw
-      ansible.builtin.apt:
-        name: ufw
-        state: present
-
-    - name: ufw - refuser l'entrant par défaut
+    - name: UFW - refuser les connexions entrantes par défaut
       community.general.ufw:
         direction: incoming
         default: deny
 
-    - name: ufw - autoriser le sortant par défaut
+    - name: UFW - autoriser les connexions sortantes par défaut
       community.general.ufw:
         direction: outgoing
         default: allow
 
-    - name: ufw - autoriser SSH
+    - name: UFW - autoriser SSH avant activation
       community.general.ufw:
         rule: allow
         port: "{{ ssh_port }}"
         proto: tcp
 
-    - name: ufw - activer
+    - name: UFW - activer
       community.general.ufw:
         state: enabled
 
     # docker
-    - name: Installer les prérequis
-      ansible.builtin.apt:
-        name:
-          - ca-certificates
-          - curl
-          - python3-docker   # requis par les modules community.docker
-        state: present
-
-    - name: Créer /etc/apt/keyrings
+    - name: Créer le dossier des clés APT
       ansible.builtin.file:
         path: /etc/apt/keyrings
         state: directory
@@ -92,19 +90,55 @@
         state: present
         update_cache: true
 
-    - name: Permettre docker sans sudo (effectif à la prochaine connexion)
+    - name: Installer le plugin Docker Compose
+      ansible.builtin.apt:
+        name: docker-compose-plugin
+        state: present
+
+    - name: Activer et démarrer Docker
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+
+    - name: Ajouter l'utilisateur au groupe docker
       ansible.builtin.user:
         name: "{{ docker_user }}"
         groups: docker
         append: true
 
     # jeu 2048
-    - name: Lancer le conteneur {{ app_name }}
-      community.docker.docker_container:
-        name: "{{ app_name }}"
-        image: "{{ app_image }}"
-        pull: true
-        restart_policy: unless-stopped
-        published_ports:
-          - "{{ app_port }}:{{ app_container_port }}"
-        state: started
+    - name: Créer le dossier de l'application
+      ansible.builtin.file:
+        path: "{{ app_directory }}"
+        state: directory
+        mode: "0755"
+
+    - name: Écrire la configuration Docker Compose
+      ansible.builtin.copy:
+        dest: "{{ app_directory }}/compose.yaml"
+        content: "{{ app_compose | to_nice_yaml }}"
+        mode: "0644"
+
+    - name: Déployer l'application
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - --ansi
+          - never
+          - --project-name
+          - "{{ app_name }}"
+          - --file
+          - "{{ app_directory }}/compose.yaml"
+          - up
+          - --detach
+          - --pull
+          - always
+      register: compose_result
+      changed_when: >-
+        (
+          (compose_result.stdout | default(''))
+          ~
+          (compose_result.stderr | default(''))
+        ) is search('Creating|Created|Recreating|Recreated|Starting|Started')
