@@ -1,4 +1,4 @@
-# init-vps
+# playbook-vps
 
 TP de Cloud Computing : initialiser une VM Azure (Ubuntu) avec Ansible.
 
