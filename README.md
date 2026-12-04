@@ -16,7 +16,29 @@ Le playbook sécurise la VM, installe Docker et y déploie un jeu 2048 accessibl
 ## Fichiers
 
 - [init.yaml](init.yaml) : le playbook Ansible, à lancer depuis votre machine.
+- [var.yaml](var.yaml) : les variables du playbook (port SSH, paquets Docker, image et port du jeu…).
 - [init.sh](init.sh) : le même déploiement en script bash, à lancer directement sur la VM.
+
+## Variables
+
+Toutes les valeurs à adapter sont dans [var.yaml](var.yaml), chargé automatiquement par le playbook :
+
+| Variable | Défaut | Description |
+|---|---|---|
+| `ssh_port` | `22` | Port SSH autorisé par ufw |
+| `docker_distro` | `ubuntu` | Dépôt Docker à utiliser (`ubuntu` ou `debian`) |
+| `docker_packages` | `docker-ce`, `docker-ce-cli`, … | Paquets Docker installés |
+| `docker_user` | utilisateur SSH (`ansible_user`) | Utilisateur ajouté au groupe `docker` |
+| `app_name` | `2048` | Nom du conteneur |
+| `app_image` | `riyangarma33/2048:nginx` | Image Docker du jeu |
+| `app_port` | `8081` | Port exposé sur la VM |
+| `app_container_port` | `80` | Port écouté dans le conteneur |
+
+On peut aussi surcharger une variable au lancement, sans modifier le fichier :
+
+```bash
+ansible-playbook -i <IP_DE_LA_VM>, -u azureuser init.yaml -e app_port=8080
+```
 
 ## Prérequis
 
@@ -98,5 +120,5 @@ On doit voir `active` pour fail2ban, les règles ufw avec `22/tcp ALLOW`, et le 
 
 - **Docker contourne ufw.** Docker écrit ses propres règles iptables : le port 8081 est joignable même si ufw n'autorise que le port 22. Sur Azure, c'est le NSG qui décide réellement si le port est ouvert depuis Internet.
 - **Groupe `docker`.** L'ajout de l'utilisateur au groupe `docker` ne prend effet qu'à la prochaine connexion SSH. D'ici là, il faut utiliser `sudo docker`.
-- **Ubuntu uniquement.** Le dépôt Docker configuré est celui d'Ubuntu. Pour une VM Debian, remplacer `linux/ubuntu` par `linux/debian` dans [init.yaml](init.yaml) et [init.sh](init.sh).
-- **Ne pas se couper l'accès SSH.** ufw est activé après l'ouverture du port 22. Si vous changez le port SSH de la VM, modifiez la règle ufw en conséquence avant de relancer.
+- **VM Debian.** Mettre `docker_distro: debian` dans [var.yaml](var.yaml). Pour [init.sh](init.sh), remplacer `linux/ubuntu` par `linux/debian` à la main.
+- **Ne pas se couper l'accès SSH.** ufw est activé après l'ouverture de `ssh_port`. Si vous changez le port SSH de la VM, mettez à jour `ssh_port` avant de relancer.
