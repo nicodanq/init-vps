@@ -18,7 +18,7 @@
     rg: rg-ansible-be
     location: belgiumcentral
     vm_name: vm-cloud-computing-tp
-    vm_size: Standard_B1s
+    vm_size: Standard_B2ts_v2
     admin_user: azuser            # même utilisateur que le credential Machine "ssh"
     # admin_password : fourni par les Variables supplémentaires du Job Template (jamais écrit dans Git)
 
